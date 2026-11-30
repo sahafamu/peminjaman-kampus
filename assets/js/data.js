@@ -19,9 +19,19 @@
     if (file.size > 2 * 1024 * 1024) return 'Ukuran surat maksimal 2 MB.';
     return null;
   };
+  const checkOptionalLetter = (file) => {
+    if (!file) return null;
+    if (!/\.pdf$/i.test(file.name)) return 'Surat harus berupa berkas PDF.';
+    if (file.size > 2 * 1024 * 1024) return 'Ukuran surat maksimal 2 MB.';
+    return null;
+  };
   const STATUS = {
     diajukan: ['Diajukan', 'tag--out'], disetujui: ['Disetujui', 'tag--in'], ditolak: ['Ditolak', 'tag--no'],
     berjalan: ['Berjalan', 'tag--on'], selesai: ['Selesai', ''], dibatalkan: ['Dibatalkan', 'tag--no'], terlambat: ['Terlambat', 'tag--late']
+  };
+  const LOAN_STATUS = {
+    diajukan: ['Menunggu', 'tag--out'], disetujui: ['Disetujui', 'tag--in'], keluar: ['Dipinjam', 'tag--on'],
+    kembali: ['Dikembalikan', ''], ditolak: ['Ditolak', 'tag--no'], dibatalkan: ['Dibatalkan', 'tag--no']
   };
   const tm = (s) => { const [h, m] = s.split('.').map(Number); return h * 60 + m; };
   const fm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + '.' + String(m % 60).padStart(2, '0');
@@ -54,14 +64,42 @@
     return out;
   }
   const roomOf = (id) => ROOMS.find((r) => r.id === id) || { name: id, type: 'kelas' };
-  const itemOf = (id) => PK.store.items.find((i) => i.id === id);
-  /* jumlah barang yang sedang keluar, dihitung server */
+  const itemOf = (id) => PK.store.items.find((i) => i.id === String(id)) || { id: String(id), name: 'Barang #' + id, desc: '', total: 0, out: 0, pending: 0 };
+  /* jumlah barang yang sedang keluar/disetujui, dihitung server */
   const out = (itemId) => (itemOf(itemId) || { out: 0 }).out;
+  const avail = (itemId) => { const i = itemOf(itemId); return Math.max(0, (i.total || 0) - (i.out || 0)); };
   /* alamat surat pengajuan: dibuka di jendela, atau diunduh */
   const BASE = BOOT.base || '/';
-  const letterURL = (b, download) => BASE + 'api/surat.php?id=' + encodeURIComponent(b.id) + (download ? '&unduh=1' : '');
-  const tag = (st) => `<span class="tag ${STATUS[st][1]}">${STATUS[st][0]}</span>`;
+  const letterURL = (b, download, jenis) => BASE + 'api/surat.php?' + (jenis === 'barang' ? 'jenis=barang&' : '') + 'id=' + encodeURIComponent(b.id) + (download ? '&unduh=1' : '');
+  const tag = (st) => `<span class="tag ${(STATUS[st] || ['', ''])[1]}">${(STATUS[st] || [st])[0]}</span>`;
+  const loanTag = (st) => `<span class="tag ${(LOAN_STATUS[st] || ['', ''])[1]}">${(LOAN_STATUS[st] || [st])[0]}</span>`;
   const when = (b) => fmtDate(parseISO(b.date), { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fm(b.s) + '-' + fm(b.e);
+  const parseDT = (s) => {
+    if (!s) return null;
+    const [dp, tp = '00:00:00'] = String(s).replace('T', ' ').split(' ');
+    const [y, m, d] = dp.split('-').map(Number);
+    const [hh, mm] = tp.split(':').map(Number);
+    return new Date(y, m - 1, d, hh || 0, mm || 0);
+  };
+  const fmtDT = (s) => {
+    const dt = parseDT(s);
+    if (!dt) return '-';
+    return fmtDate(dt, { day: 'numeric', month: 'short' }) + ' ' + pad(dt.getHours()) + '.' + pad(dt.getMinutes());
+  };
+  const whenLoan = (l) => {
+    if (l.start && l.end) {
+      const a = parseDT(l.start), b = parseDT(l.end);
+      if (a && b) {
+        const sameDay = iso(a) === iso(b);
+        const ta = pad(a.getHours()) + '.' + pad(a.getMinutes());
+        const tb = pad(b.getHours()) + '.' + pad(b.getMinutes());
+        return sameDay
+          ? fmtDate(a, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + ta + '-' + tb
+          : fmtDate(a, { day: 'numeric', month: 'short' }) + ' ' + ta + ' - ' + fmtDate(b, { day: 'numeric', month: 'short' }) + ' ' + tb;
+      }
+    }
+    return l.date ? fmtDate(parseISO(l.date), { day: 'numeric', month: 'short' }) + (l.back ? ' - ' + fmtDate(parseISO(l.back), { day: 'numeric', month: 'short' }) : '') : '-';
+  };
 
   /* kirim aksi ke server. Hasil: { ok, pesan }. PK.store diganti dengan data terbaru dari server. */
   async function api(aksi, fields = {}, file = null) {
@@ -99,5 +137,5 @@
   };
   const icon = (n) => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
 
-  window.PK = { BASE, MIN0, MIN1, DAYS, ME, USER, CSRF: BOOT.csrf, ROOMS, TYPE_LABEL, needsLetter, checkLetter, letterURL, STATUS, tm, fm, pad, addDays, iso, parseISO, mondayOf, dowOf, esc, fmtDate, thisMon, todayISO, store: BOOT.data || { classes: [], bookings: [], items: [] }, api, busy, itemsFor, blockers, roomOf, itemOf, out, tag, when, icon, BLOCKING };
+  window.PK = { BASE, MIN0, MIN1, DAYS, ME, USER, CSRF: BOOT.csrf, ROOMS, TYPE_LABEL, needsLetter, checkLetter, checkOptionalLetter, letterURL, STATUS, LOAN_STATUS, tm, fm, pad, addDays, iso, parseISO, parseDT, fmtDT, mondayOf, dowOf, esc, fmtDate, thisMon, todayISO, store: BOOT.data || { classes: [], bookings: [], items: [], loans: [] }, api, busy, itemsFor, blockers, roomOf, itemOf, out, avail, tag, loanTag, when, whenLoan, icon, BLOCKING };
 })();

@@ -49,7 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <body class="auth">
   <main class="well panel auth__card">
-    <a class="brand" href="../" style="padding:0;text-decoration:none"><b>Peminjaman Kampus</b><span>Akun mahasiswa</span></a>
+    <a class="brand" href="../" style="padding:0;text-decoration:none">
+      <span class="brand__crest" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2.5L4 6.2v5.4c0 5.1 3.4 8.6 8 9.9 4.6-1.3 8-4.8 8-9.9V6.2L12 2.5Z" stroke="#e59800" stroke-width="1.8" fill="#ffffff"/><path d="M8.5 14.8V9.2l3.5-1.7 3.5 1.7v5.6" stroke="#15803d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.5v7.3M9.5 14.8h5" stroke="#22b573" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      <span class="brand__txt"><b>Peminjaman Kampus</b><span>Pendaftaran akun mahasiswa</span></span>
+    </a>
     <h1>Daftar</h1>
     <form class="form" method="post" novalidate>
       <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">

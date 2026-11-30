@@ -137,8 +137,20 @@
   }
 
   /* ---------- barang ---------- */
+  function itemApplyHref(itemId) {
+    const target = `mahasiswa/pengajuan.php?barang_id=${encodeURIComponent(itemId)}`;
+    if (D.user && D.user.role === 'mahasiswa') return D.base + target;
+    return D.base + 'auth/login.php?lanjut=' + encodeURIComponent(target);
+  }
   function renderItems() {
-    $('#items').innerHTML = D.items.map((i) => `<li><b>${esc(i.name)}</b>${i.free > 0 ? `<span class="tag tag--in">${i.free} dari ${i.total}</span>` : '<span class="tag tag--out">Sedang habis</span>'}</li>`).join('')
+    $('#items').innerHTML = D.items.map((i) => `<li style="flex-direction:column;align-items:stretch">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm)">
+        <b>${esc(i.name)}</b>
+        ${i.free > 0 ? `<span class="tag tag--in">${i.free} dari ${i.total}</span>` : '<span class="tag tag--out">Sedang habis</span>'}
+      </div>
+      ${i.desc ? `<small style="color:var(--color-muted);font-size:var(--text-xs)">${esc(i.desc)}</small>` : ''}
+      ${i.free > 0 && canApply ? `<div style="margin-top:var(--space-2xs)"><a class="btn btn--sm btn--primary" href="${esc(itemApplyHref(i.id))}">Ajukan Peminjaman</a></div>` : ''}
+    </li>`).join('')
       || '<li><span class="note">Belum ada data barang.</span></li>';
   }
 

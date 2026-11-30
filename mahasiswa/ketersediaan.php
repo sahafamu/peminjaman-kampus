@@ -82,6 +82,34 @@ $user = require_role('mahasiswa');
         <li><i class="a"></i>Diajukan, menunggu admin</li>
       </ul>
       <p class="note" id="kabar" role="status" aria-live="polite"></p>
+
+      <div class="cols" style="margin-top: var(--space-lg)">
+        <section class="well panel" aria-labelledby="kb-h">
+          <div class="panel__head">
+            <h2 id="kb-h">Pengajuan peminjaman barangmu</h2><a href="pengajuan.php?jenis=barang">Ajukan barang</a>
+          </div>
+          <div class="tablewrap" tabindex="0" role="region" aria-label="Tabel pengajuan peminjaman barang">
+            <table>
+              <thead>
+                <tr>
+                  <th>Barang &amp; Jumlah</th>
+                  <th>Waktu Pinjam - Kembali</th>
+                  <th>Detail Peminjam &amp; Keperluan</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="barang-pengajuan"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="well panel" aria-labelledby="ks-h">
+          <div class="panel__head">
+            <h2 id="ks-h">Stok barang saat ini</h2><a href="barang.php">Lihat katalog</a>
+          </div>
+          <ul class="list" id="barang-stok"></ul>
+        </section>
+      </div>
     </main>
   </div>
 

@@ -30,7 +30,10 @@ $public['user'] = $user ? ['nama' => $user['nama'], 'role' => $user['role'], 'ho
   <a class="skip" href="#cek">Langsung ke papan ketersediaan</a>
   <header class="site">
     <div class="wrap site__bar">
-      <a class="brand" href="./" style="padding:0;text-decoration:none"><b>Peminjaman Kampus</b><span>Sarpras</span></a>
+      <a class="brand" href="./" style="padding:0;text-decoration:none">
+        <span class="brand__crest" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2.5L4 6.2v5.4c0 5.1 3.4 8.6 8 9.9 4.6-1.3 8-4.8 8-9.9V6.2L12 2.5Z" stroke="#e59800" stroke-width="1.8" fill="#ffffff"/><path d="M8.5 14.8V9.2l3.5-1.7 3.5 1.7v5.6" stroke="#15803d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.5v7.3M9.5 14.8h5" stroke="#22b573" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <span class="brand__txt"><b>Peminjaman Kampus</b><span>Sarpras &amp; Inventaris</span></span>
+      </a>
       <nav class="site__nav" aria-label="Bagian halaman">
         <a href="#cek">Cek ruang</a><a href="#cara">Cara meminjam</a><a href="#barang">Barang</a>
       </nav>
@@ -47,29 +50,32 @@ $public['user'] = $user ? ['nama' => $user['nama'], 'role' => $user['role'], 'ho
   </header>
 
   <main>
-    <section class="wrap hero" aria-labelledby="hero-h">
-      <div class="hero__text">
-        <h1 id="hero-h">Lihat ruang yang kosong sebelum mengajukan peminjaman.</h1>
-        <p class="hero__lead">Jadwal kuliah, peminjaman yang sudah disetujui, dan pengajuan yang masih menunggu
-          ada di satu papan. Pilih hari dan jamnya, lalu ajukan ruang yang kosong dari sini.</p>
-        <div class="hero__cta">
-          <a class="btn btn--primary" href="#cek">Cek ruang kosong</a>
-          <?php if (!$user): ?><a class="btn" href="auth/login.php">Masuk dengan NIM</a><?php endif; ?>
+    <div class="hero-wrap">
+      <section class="wrap hero" aria-labelledby="hero-h">
+        <div class="hero__text">
+          <span class="hero__badge">Layanan Sarpras Online</span>
+          <h1 id="hero-h">Lihat ruang &amp; barang yang tersedia sebelum mengajukan peminjaman.</h1>
+          <p class="hero__lead">Jadwal kuliah, peminjaman yang sudah disetujui, pengajuan yang menunggu, dan stok barang inventaris ada di satu portal. Pilih kebutuhanmu dan ajukan secara online.</p>
+          <div class="hero__cta">
+            <a class="btn btn--primary" href="#cek">Cek ruang kosong</a>
+            <a class="btn" href="#barang">Lihat katalog barang</a>
+            <?php if (!$user): ?><a class="btn" href="auth/login.php">Masuk dengan NIM</a><?php endif; ?>
+          </div>
+          <ul class="hero__facts">
+            <li><b class="fig">07.00-18.00</b><span>Senin sampai Sabtu</span></li>
+            <li><b id="fact-rooms" class="fig">-</b><span>ruang bisa dipinjam</span></li>
+            <li><b>Online</b><span>pengajuan ruang &amp; barang</span></li>
+          </ul>
         </div>
-        <ul class="hero__facts">
-          <li><b class="fig">07.00-18.00</b><span>Senin sampai Sabtu</span></li>
-          <li><b id="fact-rooms" class="fig">-</b><span>ruang bisa dipinjam</span></li>
-          <li><b>PDF</b><span>surat untuk lapangan dan auditorium</span></li>
-        </ul>
-      </div>
-      <section class="well panel now" aria-labelledby="now-h">
-        <div class="panel__head">
-          <h2 id="now-h">Ruang kosong sekarang</h2><span class="note fig" id="now-when"></span>
-        </div>
-        <p class="now__big"><b id="now-free" class="fig">-</b> <span id="now-of"></span></p>
-        <ul class="list" id="now-list"></ul>
+        <section class="well panel now" aria-labelledby="now-h">
+          <div class="panel__head">
+            <h2 id="now-h">Ruang kosong sekarang</h2><span class="note fig" id="now-when"></span>
+          </div>
+          <p class="now__big"><b id="now-free" class="fig">-</b> <span id="now-of"></span></p>
+          <ul class="list" id="now-list"></ul>
+        </section>
       </section>
-    </section>
+    </div>
 
     <section class="wrap block" id="cek" aria-labelledby="cek-h">
       <div class="block__head">
@@ -114,24 +120,36 @@ $public['user'] = $user ? ['nama' => $user['nama'], 'role' => $user['role'], 'ho
     </section>
 
     <section class="wrap block" id="cara" aria-labelledby="cara-h">
-      <div class="block__head">
-        <h2 id="cara-h">Cara meminjam ruang</h2>
-        <p>Semua peminjaman ruang perlu persetujuan Sarpras.</p>
-      </div>
+      <h2 class="gold-banner" id="cara-h">3 Langkah Mudah Mengajukan Peminjaman</h2>
       <ol class="steps">
-        <li class="well panel"><span class="steps__n fig">1</span><h3>Cek jam kosong</h3>
-          <p>Pakai papan di atas. Jam yang bentrok dengan kuliah atau peminjaman yang sudah disetujui tidak bisa diajukan.</p></li>
-        <li class="well panel"><span class="steps__n fig">2</span><h3>Ajukan</h3>
-          <p>Masuk dengan NIM, isi keperluan. Lapangan dan auditorium wajib menyertakan surat pengajuan PDF, maksimal 2 MB.</p></li>
-        <li class="well panel"><span class="steps__n fig">3</span><h3>Tunggu persetujuan</h3>
-          <p>Sarpras memeriksa bentrok dan surat. Status ada di dashboard, dan pengajuan bisa dibatalkan sebelum jamnya dimulai.</p></li>
+        <li class="well panel">
+          <span class="steps__ic fig" aria-hidden="true"><span class="steps__pill">Langkah 1</span>1</span>
+          <div class="steps__body">
+            <h3>Cek Ketersediaan</h3>
+            <p>Periksa jam ruang kosong di papan ketersediaan atau lihat stok barang inventaris secara langsung.</p>
+          </div>
+        </li>
+        <li class="well panel">
+          <span class="steps__ic fig" aria-hidden="true"><span class="steps__pill">Langkah 2</span>2</span>
+          <div class="steps__body">
+            <h3>Isi Form Online</h3>
+            <p>Masuk dengan NIM, lengkapi detail peminjaman ruang atau barang. Surat pengajuan PDF maksimal 2 MB.</p>
+          </div>
+        </li>
+        <li class="well panel">
+          <span class="steps__ic fig" aria-hidden="true"><span class="steps__pill">Langkah 3</span>3</span>
+          <div class="steps__body">
+            <h3>Verifikasi Sarpras</h3>
+            <p>Admin memverifikasi jadwal &amp; stok. Pantau status persetujuan secara real-time di Dashboard Mahasiswa.</p>
+          </div>
+        </li>
       </ol>
       <div class="well panel rules">
         <h3>Aturan singkat</h3>
         <ul>
           <li>Peminjaman hanya Senin sampai Sabtu, pukul 07.00 sampai 18.00, dan tidak untuk tanggal yang sudah lewat.</li>
-          <li>Ruang tidak bisa dipinjam saat ada jadwal kuliah tetap.</li>
-          <li>Peminjaman yang mulai tepat saat peminjaman lain selesai tidak dianggap bentrok.</li>
+          <li>Ruang tidak bisa dipinjam saat ada jadwal kuliah tetap, dan jumlah barang tidak boleh melebihi stok tersedia.</li>
+          <li>Peminjaman ruang yang mulai tepat saat peminjaman lain selesai tidak dianggap bentrok.</li>
         </ul>
       </div>
     </section>
@@ -139,7 +157,7 @@ $public['user'] = $user ? ['nama' => $user['nama'], 'role' => $user['role'], 'ho
     <section class="wrap block" id="barang" aria-labelledby="barang-h">
       <div class="block__head">
         <h2 id="barang-h">Barang inventaris</h2>
-        <p>Barang tidak dipinjam lewat sistem. Datang langsung ke Sarpras untuk meminjam, dan kembalikan ke sana juga.</p>
+        <p>Lihat ketersediaan barang inventaris kampus lalu ajukan peminjaman langsung secara online.</p>
       </div>
       <ul class="items" id="items"></ul>
     </section>
