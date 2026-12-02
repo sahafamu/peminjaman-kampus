@@ -32,7 +32,39 @@
     $('#cal-days').innerHTML = head;
     $('#cal-body').innerHTML = axis + cols;
   }
-  function renderAll() { renderRooms(); renderCal(); }
+  function renderBarangSection() {
+    const stokEl = $('#barang-stok');
+    const pengEl = $('#barang-pengajuan');
+    if (stokEl) {
+      const items = PK.store.items || [];
+      stokEl.innerHTML = items.length
+        ? items.map((i) => {
+          const av = PK.avail(i.id);
+          return `<li>
+            <div><b>${esc(i.name)}</b>${i.desc ? `<small>${esc(i.desc)}</small>` : ''}</div>
+            <div class="acts">
+              ${av > 0 ? `<span class="tag tag--in">${av}/${i.total}</span><a class="btn btn--sm" href="pengajuan.php?barang_id=${encodeURIComponent(i.id)}">Ajukan</a>` : '<span class="tag tag--out">Habis</span>'}
+            </div>
+          </li>`;
+        }).join('')
+        : '<li><div class="note">Belum ada data barang.</div></li>';
+    }
+    if (pengEl) {
+      const myLoans = (PK.store.loans || []).filter((l) => l.mine);
+      pengEl.innerHTML = myLoans.length
+        ? myLoans.map((l) => {
+          const meta = [l.by, l.nim ? 'NIM ' + l.nim : '', l.prodi, l.no_wa ? 'WA ' + l.no_wa : ''].filter(Boolean).join(' · ');
+          return `<tr>
+            <td><b>${esc(PK.itemOf(l.item).name)}</b><small>${l.qty} unit</small></td>
+            <td class="num">${esc(PK.whenLoan(l))}</td>
+            <td>${esc(l.keperluan || 'Peminjaman barang')}${meta ? `<small>${esc(meta)}</small>` : ''}${l.letter ? `<small><a href="${PK.letterURL(l, false, 'barang')}" target="_blank" rel="noopener">Surat: ${esc(l.letter)}</a></small>` : ''}</td>
+            <td>${PK.loanTag(l.status)}</td>
+          </tr>`;
+        }).join('')
+        : '<tr><td colspan="4"><div class="empty"><p>Belum ada pengajuan peminjaman barang.</p><a class="btn" href="barang.php">Lihat katalog barang</a></div></td></tr>';
+    }
+  }
+  function renderAll() { renderRooms(); renderCal(); renderBarangSection(); }
   function say(msg, err) { const k = $('#kabar'); k.textContent = msg; k.classList.toggle('is-err', !!err); }
 
   const body = $('#cal-body');

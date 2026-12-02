@@ -28,6 +28,67 @@ try {
     }
 
     foreach (array_filter(array_map('trim', explode(';', preg_replace('/^--.*$/m', '', file_get_contents(__DIR__ . '/../database/schema.sql'))))) as $sql) $db->exec($sql);
+
+    /* pembaruan skema database lama: tambah kolom deskripsi barang dan kolom pengajuan barang online bila belum ada */
+    $hasCol = function (string $table, string $col) use ($db, $c): bool {
+        $st = $db->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+        $st->execute([$c['name'], $table, $col]);
+        return (int) $st->fetchColumn() > 0;
+    };
+    $hasFk = function (string $table, string $name) use ($db, $c): bool {
+        $st = $db->prepare('SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND CONSTRAINT_NAME = ?');
+        $st->execute([$c['name'], $table, $name]);
+        return (int) $st->fetchColumn() > 0;
+    };
+    if (!$hasCol('items', 'deskripsi')) {
+        $db->exec("ALTER TABLE items ADD COLUMN deskripsi VARCHAR(255) NOT NULL DEFAULT '' AFTER nama");
+        $say('Kolom deskripsi ditambahkan ke tabel items.');
+    }
+    $loanCols = [
+        'user_id' => 'ADD COLUMN user_id INT UNSIGNED NULL AFTER peminjam',
+        'nim' => 'ADD COLUMN nim VARCHAR(20) NULL AFTER user_id',
+        'prodi' => 'ADD COLUMN prodi VARCHAR(100) NULL AFTER nim',
+        'keperluan' => 'ADD COLUMN keperluan VARCHAR(160) NULL AFTER prodi',
+        'no_wa' => 'ADD COLUMN no_wa VARCHAR(25) NULL AFTER keperluan',
+        'waktu_mulai' => 'ADD COLUMN waktu_mulai DATETIME NULL AFTER no_wa',
+        'waktu_selesai' => 'ADD COLUMN waktu_selesai DATETIME NULL AFTER waktu_mulai',
+        'surat_nama' => 'ADD COLUMN surat_nama VARCHAR(255) NULL AFTER status',
+        'surat_file' => 'ADD COLUMN surat_file VARCHAR(80) NULL AFTER surat_nama',
+        'diputus_oleh' => 'ADD COLUMN diputus_oleh INT UNSIGNED NULL AFTER dicatat_oleh',
+        'diputus_pada' => 'ADD COLUMN diputus_pada DATETIME NULL AFTER diputus_oleh',
+        'dibuat' => 'ADD COLUMN dibuat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER diputus_pada',
+    ];
+    $addedLoan = [];
+    foreach ($loanCols as $col => $ddl) {
+        if (!$hasCol('loans', $col)) {
+            $db->exec("ALTER TABLE loans $ddl");
+            $addedLoan[] = $col;
+        }
+    }
+    if ($addedLoan) {
+        $db->exec("ALTER TABLE loans MODIFY COLUMN status ENUM('diajukan','disetujui','ditolak','keluar','kembali','dibatalkan') NOT NULL DEFAULT 'diajukan'");
+        if (!$hasFk('loans', 'fk_loans_user')) $db->exec('ALTER TABLE loans ADD KEY idx_loans_user (user_id), ADD CONSTRAINT fk_loans_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL');
+        if (!$hasFk('loans', 'fk_loans_decider')) $db->exec('ALTER TABLE loans ADD CONSTRAINT fk_loans_decider FOREIGN KEY (diputus_oleh) REFERENCES users(id) ON DELETE SET NULL');
+        $say('Tabel loans diperbarui untuk pengajuan barang online (' . implode(', ', $addedLoan) . ').');
+    } else {
+        $db->exec("ALTER TABLE loans MODIFY COLUMN status ENUM('diajukan','disetujui','ditolak','keluar','kembali','dibatalkan') NOT NULL DEFAULT 'diajukan'");
+    }
+
+    $itemSpecs = [
+        'Proyektor' => 'Proyektor LCD 3500 lumens lengkap dengan kabel power dan tas jinjing',
+        'Kabel HDMI' => 'Kabel HDMI panjang 5 meter untuk sambungan laptop ke proyektor atau TV',
+        'Sound system portable' => 'Speaker aktif portable dengan Bluetooth, AUX, dan baterai isi ulang',
+        'Mic wireless' => 'Mikrofon nirkabel UHF lengkap dengan receiver dan baterai AA',
+        'Laptop' => 'Laptop operasional kampus (Core i5, RAM 8 GB, HDMI) untuk presentasi',
+        'Terminal kabel roll' => 'Stop kontak rol 4 lubang panjang 10 meter dengan sakelar pengaman',
+        'Papan tulis portable' => 'Whiteboard berdiri ukuran 90x120 cm dengan rangka roda dan penghapus',
+        'Bola basket' => 'Bola basket standar ukuran 7 berbahan karet sintetis untuk lapangan',
+        'Bola voli' => 'Bola voli standar ukuran 5 berbahan kulit sintetis untuk latihan/lomba',
+        'Kursi lipat' => 'Kursi lipat rangka besi ringan untuk kebutuhan rapat dan acara kampus',
+    ];
+    $updDesc = $db->prepare("UPDATE items SET deskripsi = ? WHERE nama = ? AND deskripsi = ''");
+    foreach ($itemSpecs as $nm => $desc) $updDesc->execute([$desc, $nm]);
+
     $say('Tabel siap di database ' . $c['name'] . '.');
 
     if ((int) $db->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0) {
@@ -74,17 +135,26 @@ try {
             $b->execute([$mon->modify("{$x[0]} day")->format('Y-m-d'), $x[1], $x[2], $x[3], $x[4], $x[5], $x[6], $x[6] === $me ? $mhsId : null, $x[7] ?? null]);
         }
 
-        $it = $db->prepare('INSERT INTO items (nama, total) VALUES (?, ?)');
+        $it = $db->prepare('INSERT INTO items (nama, deskripsi, total) VALUES (?, ?, ?)');
         $ids = [];
         foreach ([['Proyektor', 4], ['Kabel HDMI', 6], ['Sound system portable', 2], ['Mic wireless', 3], ['Laptop', 5], ['Terminal kabel roll', 6],
-            ['Papan tulis portable', 2], ['Bola basket', 4], ['Bola voli', 4], ['Kursi lipat', 30]] as $x) { $it->execute($x); $ids[$x[0]] = (int) $db->lastInsertId(); }
+            ['Papan tulis portable', 2], ['Bola basket', 4], ['Bola voli', 4], ['Kursi lipat', 30]] as $x) {
+            $it->execute([$x[0], $itemSpecs[$x[0]] ?? '', $x[1]]);
+            $ids[$x[0]] = (int) $db->lastInsertId();
+        }
 
-        $l = $db->prepare('INSERT INTO loans (item_id, jumlah, peminjam, tanggal_keluar, tanggal_kembali, status, dicatat_oleh) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        $l = $db->prepare('INSERT INTO loans (item_id, jumlah, peminjam, user_id, nim, prodi, keperluan, no_wa, waktu_mulai, waktu_selesai, tanggal_keluar, tanggal_kembali, status, dicatat_oleh) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $d = fn(int $o) => $mon->modify("$o day")->format('Y-m-d');
-        foreach ([['Proyektor', 1, 'Himpunan Mahasiswa SI', 0, null, 'keluar'], ['Sound system portable', 1, 'UKM Basket', 0, null, 'keluar'],
-            ['Bola basket', 2, 'UKM Basket', 0, null, 'keluar'], ['Kursi lipat', 10, 'Panitia Turnamen', 0, null, 'keluar'],
-            ['Laptop', 2, 'Panitia Pelatihan', -3, -1, 'kembali']] as $x) {
-            $l->execute([$ids[$x[0]], $x[1], $x[2], $d($x[3]), $x[4] === null ? null : $d($x[4]), $x[5], $adminId]);
+        foreach ([
+            ['Proyektor', 1, 'Himpunan Mahasiswa SI', null, null, 'Sistem Informasi', 'Rapat himpunan', '081234567801', $d(0) . ' 09:00:00', $d(0) . ' 15:00:00', 0, null, 'keluar', $adminId],
+            ['Sound system portable', 1, 'UKM Basket', null, null, 'Teknik Informatika', 'Latihan basket bersama', '081234567802', $d(0) . ' 14:00:00', $d(0) . ' 17:30:00', 0, null, 'keluar', $adminId],
+            ['Bola basket', 2, 'UKM Basket', null, null, 'Teknik Informatika', 'Latihan rutin UKM', '081234567802', $d(0) . ' 15:00:00', $d(0) . ' 17:30:00', 0, null, 'keluar', $adminId],
+            ['Kursi lipat', 10, 'Panitia Turnamen', null, null, 'Manajemen', 'Persiapan turnamen antarkelas', '081234567803', $d(0) . ' 08:00:00', $d(1) . ' 16:00:00', 0, null, 'keluar', $adminId],
+            ['Laptop', 2, 'Panitia Pelatihan', null, null, 'Sistem Informasi', 'Pelatihan spreadsheet', '081234567804', $d(-3) . ' 08:00:00', $d(-1) . ' 16:00:00', -3, -1, 'kembali', $adminId],
+            ['Kabel HDMI', 1, $me, $mhsId, '2201010001', 'Sistem Informasi', 'Presentasi seminar proposal', '081298765432', $d(2) . ' 10:00:00', $d(2) . ' 12:00:00', 2, null, 'diajukan', null],
+            ['Mic wireless', 1, $me, $mhsId, '2201010001', 'Sistem Informasi', 'Diskusi kelompok riset', '081298765432', $d(1) . ' 13:00:00', $d(1) . ' 15:00:00', 1, null, 'disetujui', $adminId],
+        ] as $x) {
+            $l->execute([$ids[$x[0]], $x[1], $x[2], $x[3], $x[4], $x[5], $x[6], $x[7], $x[8], $x[9], $d($x[10]), $x[11] === null ? null : $d($x[11]), $x[12], $x[13]]);
         }
         $db->commit();
         $say('Data contoh dan akun awal dibuat.');

@@ -63,20 +63,37 @@ CREATE TABLE IF NOT EXISTS bookings (
 CREATE TABLE IF NOT EXISTS items (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(100) NOT NULL UNIQUE,
+  deskripsi VARCHAR(255) NOT NULL DEFAULT '',
   total INT UNSIGNED NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- barang keluar dan kembali (dicatat admin)
+-- pengajuan peminjaman barang (online oleh mahasiswa) dan pencatatan barang keluar/kembali (oleh admin)
 CREATE TABLE IF NOT EXISTS loans (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   item_id INT UNSIGNED NOT NULL,
   jumlah INT UNSIGNED NOT NULL,
   peminjam VARCHAR(100) NOT NULL,
+  user_id INT UNSIGNED NULL,
+  nim VARCHAR(20) NULL,
+  prodi VARCHAR(100) NULL,
+  keperluan VARCHAR(160) NULL,
+  no_wa VARCHAR(25) NULL,
+  waktu_mulai DATETIME NULL,
+  waktu_selesai DATETIME NULL,
   tanggal_keluar DATE NOT NULL,
   tanggal_kembali DATE NULL,
-  status ENUM('keluar','kembali') NOT NULL DEFAULT 'keluar',
+  status ENUM('diajukan','disetujui','ditolak','keluar','kembali','dibatalkan') NOT NULL DEFAULT 'diajukan',
+  surat_nama VARCHAR(255) NULL,
+  surat_file VARCHAR(80) NULL,
   dicatat_oleh INT UNSIGNED NULL,
+  diputus_oleh INT UNSIGNED NULL,
+  diputus_pada DATETIME NULL,
+  dibuat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_item_status (item_id, status),
+  KEY idx_loans_user (user_id),
+  KEY idx_loans_status (status),
   CONSTRAINT fk_loans_item FOREIGN KEY (item_id) REFERENCES items(id) ON UPDATE CASCADE,
-  CONSTRAINT fk_loans_admin FOREIGN KEY (dicatat_oleh) REFERENCES users(id) ON DELETE SET NULL
+  CONSTRAINT fk_loans_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_loans_admin FOREIGN KEY (dicatat_oleh) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_loans_decider FOREIGN KEY (diputus_oleh) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

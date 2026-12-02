@@ -7,6 +7,8 @@ const MIN1 = 1080;  /* 18.00 */
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const STATUSES = ['diajukan', 'disetujui', 'ditolak', 'berjalan', 'selesai', 'dibatalkan', 'terlambat'];
 const BLOCKING = ['disetujui', 'berjalan'];
+const LOAN_STATUSES = ['diajukan', 'disetujui', 'ditolak', 'keluar', 'kembali', 'dibatalkan'];
+const LOAN_ACTIVE = ['disetujui', 'keluar'];
 
 class RuleError extends Exception {}
 
@@ -30,6 +32,32 @@ function valid_date(string $d): bool
 {
     $x = DateTime::createFromFormat('!Y-m-d', $d);
     return $x && $x->format('Y-m-d') === $d;
+}
+
+/* parse tanggal & jam peminjaman barang (YYYY-MM-DD HH:MM atau YYYY-MM-DD HH:MM:SS) */
+function parse_datetime_input(string $raw): ?string
+{
+    $s = trim(str_replace('T', ' ', $raw));
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $s)) $s .= ':00';
+    $dt = DateTime::createFromFormat('!Y-m-d H:i:s', $s);
+    return ($dt && $dt->format('Y-m-d H:i:s') === $s) ? $s : null;
+}
+
+/* validasi rentang waktu peminjaman barang */
+function check_loan_window(string $startRaw, string $endRaw): array
+{
+    $start = parse_datetime_input($startRaw);
+    $end = parse_datetime_input($endRaw);
+    if (!$start || !$end) throw new RuleError('Isi tanggal dan jam pinjam serta kembali dengan benar.');
+    $startDate = substr($start, 0, 10);
+    $today = date('Y-m-d');
+    if ($startDate < $today) throw new RuleError('Tanggal pinjam sudah lewat.');
+    if (dow($startDate) === 6) throw new RuleError('Kampus tidak melayani peminjaman hari Minggu.');
+    $startTs = strtotime($start);
+    $endTs = strtotime($end);
+    if ($startDate === $today && $startTs < time() - 60) throw new RuleError('Jam pinjam hari ini sudah lewat. Pilih jam lain.');
+    if ($endTs <= $startTs) throw new RuleError('Waktu kembali harus sesudah waktu pinjam.');
+    return [$start, $end];
 }
 
 function rooms(): array
@@ -133,18 +161,41 @@ function state_for(array $u): array
     }
 
     $items = array_map(fn($i) => [
-        'id' => (string) $i['id'], 'name' => $i['nama'], 'total' => (int) $i['total'], 'out' => (int) $i['keluar'],
-    ], $db->query("SELECT i.id, i.nama, i.total, COALESCE(SUM(CASE WHEN l.status = 'keluar' THEN l.jumlah END), 0) AS keluar
-        FROM items i LEFT JOIN loans l ON l.item_id = i.id GROUP BY i.id, i.nama, i.total ORDER BY i.id")->fetchAll());
+        'id' => (string) $i['id'], 'name' => $i['nama'], 'desc' => (string) ($i['deskripsi'] ?? ''),
+        'total' => (int) $i['total'], 'out' => (int) $i['keluar'], 'pending' => (int) $i['menunggu'],
+    ], $db->query("SELECT i.id, i.nama, i.deskripsi, i.total,
+        COALESCE(SUM(CASE WHEN l.status IN ('disetujui','keluar') THEN l.jumlah END), 0) AS keluar,
+        COALESCE(SUM(CASE WHEN l.status = 'diajukan' THEN l.jumlah END), 0) AS menunggu
+        FROM items i LEFT JOIN loans l ON l.item_id = i.id GROUP BY i.id, i.nama, i.deskripsi, i.total ORDER BY i.id")->fetchAll());
 
-    $data = ['classes' => $classes, 'bookings' => $bookings, 'items' => $items];
-    if ($isAdmin) {
-        $data['loans'] = array_map(fn($l) => [
-            'id' => (string) $l['id'], 'item' => (string) $l['item_id'], 'qty' => (int) $l['jumlah'], 'by' => $l['peminjam'],
-            'date' => $l['tanggal_keluar'], 'back' => $l['tanggal_kembali'], 'status' => $l['status'],
-        ], $db->query('SELECT * FROM loans ORDER BY tanggal_keluar, id')->fetchAll());
+    $loans = [];
+    foreach ($db->query('SELECT * FROM loans ORDER BY COALESCE(waktu_mulai, CONCAT(tanggal_keluar, \' 00:00:00\')) DESC, id DESC') as $l) {
+        $mine = $l['user_id'] !== null && (int) $l['user_id'] === (int) $u['id'];
+        if (!$isAdmin && !$mine && !in_array($l['status'], ['diajukan', 'disetujui', 'keluar'], true)) continue;
+        $row = [
+            'id' => (string) $l['id'],
+            'item' => (string) $l['item_id'],
+            'qty' => (int) $l['jumlah'],
+            'date' => $l['tanggal_keluar'],
+            'back' => $l['tanggal_kembali'],
+            'start' => $l['waktu_mulai'],
+            'end' => $l['waktu_selesai'],
+            'status' => $l['status'],
+            'mine' => $mine,
+        ];
+        /* mahasiswa hanya melihat detail pribadi (nama, NIM, prodi, keperluan, WA, surat) milik sendiri */
+        if ($isAdmin || $mine) {
+            $row['by'] = $l['peminjam'];
+            if ($l['nim']) $row['nim'] = $l['nim'];
+            if ($l['prodi']) $row['prodi'] = $l['prodi'];
+            if ($l['keperluan']) $row['keperluan'] = $l['keperluan'];
+            if ($l['no_wa']) $row['no_wa'] = $l['no_wa'];
+            if ($l['surat_nama']) $row['letter'] = $l['surat_nama'];
+        }
+        $loans[] = $row;
     }
-    return $data;
+
+    return ['classes' => $classes, 'bookings' => $bookings, 'items' => $items, 'loans' => $loans];
 }
 
 /* data untuk beranda tanpa login: jadwal kuliah, jam terpakai tanpa nama dan keperluan peminjam, dan stok barang */
@@ -164,8 +215,11 @@ function public_state(int $days = 14): array
         'date' => $b['tanggal'], 's' => (int) $b['s'], 'e' => (int) $b['e'], 'room' => $b['room_id'],
         'kind' => $b['status'] === 'diajukan' ? 'ajuan' : 'pinjam',
     ], $st->fetchAll());
-    $items = array_map(fn($i) => ['name' => $i['nama'], 'total' => (int) $i['total'], 'free' => (int) $i['total'] - (int) $i['keluar']],
-        $db->query("SELECT i.nama, i.total, COALESCE(SUM(CASE WHEN l.status = 'keluar' THEN l.jumlah END), 0) AS keluar
-            FROM items i LEFT JOIN loans l ON l.item_id = i.id GROUP BY i.id, i.nama, i.total ORDER BY i.nama")->fetchAll());
+    $items = array_map(fn($i) => [
+        'id' => (string) $i['id'], 'name' => $i['nama'], 'desc' => (string) ($i['deskripsi'] ?? ''),
+        'total' => (int) $i['total'], 'free' => (int) $i['total'] - (int) $i['keluar'],
+    ], $db->query("SELECT i.id, i.nama, i.deskripsi, i.total,
+        COALESCE(SUM(CASE WHEN l.status IN ('disetujui','keluar') THEN l.jumlah END), 0) AS keluar
+        FROM items i LEFT JOIN loans l ON l.item_id = i.id GROUP BY i.id, i.nama, i.deskripsi, i.total ORDER BY i.nama")->fetchAll());
     return ['rooms' => rooms(), 'classes' => $classes, 'bookings' => $bookings, 'items' => $items, 'today' => $from, 'until' => $to, 'nowMin' => (int) date('G') * 60 + (int) date('i')];
 }

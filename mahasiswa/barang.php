@@ -9,9 +9,9 @@ $user = require_role('mahasiswa');
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Barang Tersedia</title>
+  <title>Daftar Barang Tersedia</title>
   <meta name="description"
-    content="Daftar barang inventaris kampus yang masih tersedia. Peminjaman barang dilakukan langsung ke Sarpras.">
+    content="Katalog barang inventaris kampus yang tersedia beserta spesifikasi, stok, status ketersediaan, dan pengajuan peminjaman online.">
   <link
     href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700&family=IBM+Plex+Mono:wght@400&display=swap"
     rel="stylesheet">
@@ -31,31 +31,38 @@ $user = require_role('mahasiswa');
             </svg></button>
           <div>
             <h1>Barang tersedia</h1>
-            <p>Barang inventaris yang belum dipinjam dan bisa kamu ambil.</p>
+            <p>Pilih barang inventaris yang tersedia lalu ajukan peminjaman langsung secara online.</p>
           </div>
         </div>
+        <a class="btn btn--primary" href="pengajuan.php?jenis=barang">Ajukan Peminjaman</a>
       </header>
 
-      <section class="well panel" aria-labelledby="info-h">
-        <div class="panel__head">
-          <h2 id="info-h">Cara meminjam barang</h2>
-        </div>
-        <p>Peminjaman barang inventaris tidak lewat sistem. Datang langsung ke Sarpras (admin) untuk meminjam, dan
-          kembalikan ke sana juga.</p>
-      </section>
+      <div class="stats" id="brg-stats"></div>
 
-      <section class="well panel" aria-labelledby="brg-h" style="margin-top: var(--space-md)">
+      <section class="well panel" aria-labelledby="brg-h">
         <div class="panel__head">
-          <h2 id="brg-h">Daftar barang</h2><span class="note" id="brg-n"></span>
+          <h2 id="brg-h">Katalog barang inventaris</h2><span class="note" id="brg-n"></span>
+        </div>
+        <div class="toolbar">
+          <div class="field grow">
+            <label class="visually-hidden" for="brg-cari">Cari barang</label>
+            <input type="search" id="brg-cari" placeholder="Cari nama atau spesifikasi barang">
+          </div>
+          <fieldset class="seg" id="brg-filter">
+            <legend class="visually-hidden">Filter ketersediaan</legend>
+            <input type="radio" name="brg-f" id="bf-tersedia" value="tersedia" checked><label for="bf-tersedia">Tersedia</label>
+            <input type="radio" name="brg-f" id="bf-semua" value="semua"><label for="bf-semua">Semua barang</label>
+          </fieldset>
         </div>
         <div class="tablewrap" tabindex="0" role="region"
-          aria-label="Tabel barang tersedia, geser ke samping bila layar sempit">
+          aria-label="Tabel katalog barang, geser ke samping bila layar sempit">
           <table>
             <thead>
               <tr>
-                <th>Barang</th>
-                <th class="act">Tersedia</th>
-                <th class="act">Total</th>
+                <th>Barang &amp; Spesifikasi</th>
+                <th class="act">Stok Tersedia</th>
+                <th>Status</th>
+                <th class="act"><span class="visually-hidden">Aksi</span></th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>

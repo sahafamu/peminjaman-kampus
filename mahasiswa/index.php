@@ -59,6 +59,12 @@ $user = require_role('mahasiswa');
           <h2 id="riw-h">Status dan riwayat</h2>
         </div>
         <div class="toolbar">
+          <fieldset class="seg" id="jenis-filter">
+            <legend class="visually-hidden">Jenis peminjaman</legend>
+            <input type="radio" name="jf" id="jf-semua" value="semua" checked><label for="jf-semua">Semua</label>
+            <input type="radio" name="jf" id="jf-ruang" value="ruang"><label for="jf-ruang">Ruang</label>
+            <input type="radio" name="jf" id="jf-barang" value="barang"><label for="jf-barang">Barang</label>
+          </fieldset>
           <fieldset class="seg" id="filter">
             <legend class="visually-hidden">Filter status</legend>
             <input type="radio" name="f" id="f-semua" value="semua" checked><label for="f-semua">Semua</label>
@@ -72,9 +78,9 @@ $user = require_role('mahasiswa');
           <table>
             <thead>
               <tr>
-                <th>Ruang</th>
+                <th>Ruang / Barang</th>
                 <th>Waktu</th>
-                <th>Keperluan</th>
+                <th>Keperluan &amp; Detail Peminjam</th>
                 <th>Status</th>
                 <th class="act"><span class="visually-hidden">Aksi</span></th>
               </tr>
